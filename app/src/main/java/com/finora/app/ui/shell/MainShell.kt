@@ -63,7 +63,7 @@ fun MainShell(controller: AppController) {
                 onOpenProfile = { pageName = NavPage.AI.name },
                 onFullReport = { pageName = NavPage.ANALYTICS.name }
             )
-            NavPage.ANALYTICS -> ComingSoon("تحلیل", FaGlyph.CHART_PIE)
+            NavPage.ANALYTICS -> com.finora.app.ui.analytics.AnalyticsScreen(controller, onProfile = { pageName = NavPage.AI.name })
             NavPage.BUDGET -> com.finora.app.ui.budget.BudgetScreen(
                 controller,
                 com.finora.app.ui.budget.BudgetActions(
