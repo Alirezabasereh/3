@@ -118,7 +118,7 @@ fun BreakdownCard(
 }
 
 @Composable
-private fun LoanToggle(checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun LoanToggle(checked: Boolean, onChange: (Boolean) -> Unit) {
     val c = Finora.colors
     // offset() is layout-direction aware: a positive x moves towards the END (= left in RTL), like translateX(-14px) in the web page
     val knobX by animateDpAsState(if (checked) 14.dp else 0.dp, tween(200), label = "knob")
