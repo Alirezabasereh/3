@@ -45,8 +45,12 @@ import com.finora.app.ui.theme.Finora
 @Composable
 fun MainShell(controller: AppController) {
     val c = Finora.colors
+    // a NavPage name, or "PROFILE" (the profile page is reached from the avatar buttons, not from the bottom bar)
     var pageName by rememberSaveable { mutableStateOf(NavPage.HOME.name) }
-    val page = NavPage.valueOf(pageName)
+    var backPage by rememberSaveable { mutableStateOf(NavPage.HOME.name) }
+    val page: NavPage? = NavPage.values().firstOrNull { it.name == pageName }
+    val openProfile = { if (pageName != "PROFILE") backPage = pageName; pageName = "PROFILE" }
+    androidx.activity.compose.BackHandler(enabled = pageName == "PROFILE") { pageName = backPage }
     // which modal is open: "" | "add" | "edit:<id>" | "filter"
     var sheet by rememberSaveable { mutableStateOf("") }
     val data by controller.data.collectAsState()
@@ -54,20 +58,27 @@ fun MainShell(controller: AppController) {
 
     Box(Modifier.fillMaxSize().appBackdrop(c.isLight)) {
         when (page) {
+            null -> com.finora.app.ui.profile.ProfileScreen(
+                controller,
+                onViewMonth = { key ->
+                    controller.setViewingMonth(key)
+                    if (key != null) pageName = NavPage.HOME.name
+                }
+            )
             NavPage.HOME, NavPage.ADD -> HomeScreen(
                 controller = controller,
                 onOpenFilter = { sheet = "filter" },
                 onEditTransaction = { t -> sheet = "edit:" + t.id },
                 onDeleteTransaction = { t -> controller.deleteTransaction(t.id) },
                 onAddAccount = {},
-                onOpenProfile = { pageName = NavPage.AI.name },
+                onOpenProfile = openProfile,
                 onFullReport = { pageName = NavPage.ANALYTICS.name }
             )
-            NavPage.ANALYTICS -> com.finora.app.ui.analytics.AnalyticsScreen(controller, onProfile = { pageName = NavPage.AI.name })
+            NavPage.ANALYTICS -> com.finora.app.ui.analytics.AnalyticsScreen(controller, onProfile = openProfile)
             NavPage.BUDGET -> com.finora.app.ui.budget.BudgetScreen(
                 controller,
                 com.finora.app.ui.budget.BudgetActions(
-                    onProfile = { pageName = NavPage.AI.name },
+                    onProfile = openProfile,
                     onTransfer = { if (data.accounts.isEmpty()) confirm = Confirm("اول یک حساب بساز.", "باشه", null) {} else sheet = "transfer" },
                     onAddAccount = { sheet = "acc:new" },
                     onEditAccount = { id -> sheet = "acc:edit:" + id },
@@ -97,7 +108,7 @@ fun MainShell(controller: AppController) {
                     onLoanCount = { id, delta -> controller.mutate { loanAction(if (delta > 0) "inc" else "dec", id) } }
                 )
             )
-            NavPage.AI -> ComingSoon("هوش مصنوعی", FaGlyph.BRAIN)
+            NavPage.AI -> com.finora.app.ui.ai.AiScreen(controller, onProfile = openProfile)
         }
 
         BottomNav(
