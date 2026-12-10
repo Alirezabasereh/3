@@ -12,6 +12,7 @@ import com.finora.app.finance.TxResult
 import java.time.ZoneId
 import com.finora.app.data.KeyValueStore
 import com.finora.app.data.Keys
+import com.finora.app.data.Profile
 import com.finora.app.net.ApiException
 import com.finora.app.net.RealtimeLink
 import com.finora.app.net.Session
@@ -399,6 +400,122 @@ class AppController(
                 _authUi.value = AuthUi(view = AuthView.FORGOT, error = "لینک بازیابی نامعتبر یا منقضی شده است. دوباره درخواست دهید.")
                 _screen.value = Screen.AUTH
             }
+        }
+    }
+
+    // ───────────── profile page actions ─────────────
+
+    private fun putSynced(key: String, value: String) { store.set(key, value); sync.onLocalChange(key) }
+
+    private fun writeProfile(p: Profile) {
+        putSynced(
+            Keys.PROFILE,
+            org.json.JSONObject().put("name", p.name).put("avatar", p.avatar).put("avatarIndex", p.avatarIndex).put("avatarMode", p.avatarMode).toString()
+        )
+        reloadData()
+    }
+
+    /** «ذخیره نام» — an empty name falls back to «کاربر». */
+    fun saveProfileName(raw: String) {
+        writeProfile(_data.value.profile.copy(name = raw.trim().ifEmpty { "کاربر" }))
+    }
+
+    /** A compressed picture chosen by the user (data:image/jpeg;base64,…). */
+    fun setUploadedAvatar(dataUrl: String) {
+        writeProfile(_data.value.profile.copy(avatar = dataUrl, avatarIndex = -1, avatarMode = "upload"))
+    }
+
+    private fun categoryJson(c: com.finora.app.data.Category) = org.json.JSONObject()
+        .put("key", c.key).put("name", c.name).put("emoji", c.emoji).put("color", c.color)
+        .put("type", c.type).put("budgetLimit", c.budgetLimit).put("builtin", c.builtin)
+
+    private fun profileJson(p: Profile) =
+        org.json.JSONObject().put("name", p.name).put("avatar", p.avatar).put("avatarIndex", p.avatarIndex).put("avatarMode", p.avatarMode)
+
+    /** Same payload as the web's exportData() (version 2). */
+    fun exportBackupJson(): String {
+        fun arr(key: String) = (DataParser.safeJson(store.get(key)) as? org.json.JSONArray) ?: org.json.JSONArray()
+        val d = _data.value
+        val o = org.json.JSONObject()
+        o.put("version", 2)
+        o.put("exportedAt", nowMillis())
+        o.put("profile", profileJson(d.profile))
+        o.put("categories", org.json.JSONArray().also { a -> d.categories.forEach { a.put(categoryJson(it)) } })
+        o.put("goals", arr(Keys.GOALS))
+        o.put("accounts", arr(Keys.ACCOUNTS))
+        o.put("accountTransfers", arr(Keys.ACCOUNT_TRANSFERS))
+        o.put("initialBalance", ledger.initialBalance())
+        o.put("transactions", arr(Keys.TRANSACTIONS))
+        o.put("monthlyArchive", (DataParser.safeJson(store.get(Keys.MONTHLY_ARCHIVE)) as? org.json.JSONObject) ?: org.json.JSONObject())
+        return o.toString(2)
+    }
+
+    /** Replaces the local data with a backup file's content (the caller already asked for confirmation). Returns an error text, or null on success. */
+    fun importBackup(rawText: String): String? {
+        val raw = DataParser.safeJson(rawText) as? org.json.JSONObject ?: return "خطا: فایل نامعتبر است."
+        raw.optJSONArray("categories")?.let { putSynced(Keys.CATEGORIES, it.toString()) }
+        raw.optJSONArray("goals")?.let { putSynced(Keys.GOALS, it.toString()) }
+        raw.optJSONArray("accounts")?.let { putSynced(Keys.ACCOUNTS, it.toString()) }
+        raw.optJSONArray("accountTransfers")?.let { putSynced(Keys.ACCOUNT_TRANSFERS, it.toString()) }
+        if (raw.has("initialBalance")) ledger.persistInitialBalance(com.finora.app.util.Fa.parseMoney(raw.opt("initialBalance")))
+        raw.optJSONObject("profile")?.let { putSynced(Keys.PROFILE, profileJson(DataParser.parseProfile(it.toString())).toString()) }
+        raw.optJSONObject("monthlyArchive")?.let { putSynced(Keys.MONTHLY_ARCHIVE, it.toString()) }
+        raw.optJSONArray("transactions")?.let {
+            putSynced(Keys.TRANSACTIONS, it.toString())
+            ledger.persistTransactions(ledger.liveTransactions())   // normalises + refreshes the current month's archive entry
+        }
+        _viewingMonthKey.value = null
+        reloadData()
+        _tick.value = _tick.value + 1
+        return null
+    }
+
+    /** «شروع از نو» — hardResetData(): every synced list back to its default, device-local choices cleared too. */
+    fun resetAllData() {
+        store.set(Keys.EXCLUDE_LOANS, "0"); _excludeLoans.value = false
+        store.remove(Keys.LAST_SEEN_MONTH)
+        store.remove(Keys.LAST_ACCOUNT)
+        putSynced(Keys.TRANSACTIONS, "[]")
+        putSynced(Keys.CATEGORIES, org.json.JSONArray().also { a -> DataParser.defaultCategories.forEach { a.put(categoryJson(it)) } }.toString())
+        putSynced(Keys.GOALS, "[]")
+        putSynced(Keys.ACCOUNTS, "[]")
+        putSynced(Keys.ACCOUNT_TRANSFERS, "[]")
+        putSynced(Keys.LOANS, "[]")
+        putSynced(Keys.INITIAL_BALANCE, "0")
+        putSynced(Keys.PROFILE, profileJson(DataParser.defaultProfile).toString())
+        putSynced(Keys.MONTHLY_ARCHIVE, "{}")
+        setThemeMode("system")
+        _viewingMonthKey.value = null
+        _heroAccountId.value = null
+        _txFilters.value = TxFilters()
+        reloadData()
+        _tick.value = _tick.value + 1
+    }
+
+    /** Verifies the current password with a throw-away sign-in, then sets the new one. [done] runs on the caller's scope. */
+    fun changePassword(cur: String, next: String, next2: String, done: (ok: Boolean, message: String) -> Unit) {
+        val email = _user.value?.email
+        if (email.isNullOrEmpty()) return done(false, "ابتدا وارد حساب شوید.")
+        if (cur.isEmpty() || next.isEmpty()) return done(false, "رمز فعلی و رمز جدید را وارد کنید.")
+        if (next.length < 6) return done(false, "رمز جدید باید حداقل ۶ کاراکتر باشد.")
+        if (next != next2) return done(false, "رمز جدید و تکرار آن یکسان نیستند.")
+        if (next == cur) return done(false, "رمز جدید باید با رمز فعلی فرق داشته باشد.")
+        scope.launch {
+            val result: Pair<Boolean, String> = withContext(io) {
+                try {
+                    try {
+                        api.signIn(email, cur)
+                    } catch (e: ApiException) {
+                        return@withContext false to (if ((e.message ?: "").contains("Invalid login")) "رمز فعلی اشتباه است." else translateAuthError(e))
+                    }
+                    val s = ensureSession() ?: return@withContext false to "نشست شما منقضی شده؛ دوباره وارد شوید."
+                    api.updatePassword(s.accessToken, next)
+                    true to "✅ رمز عبور تغییر کرد"
+                } catch (e: ApiException) {
+                    false to translateAuthError(e)
+                }
+            }
+            done(result.first, result.second)
         }
     }
 
