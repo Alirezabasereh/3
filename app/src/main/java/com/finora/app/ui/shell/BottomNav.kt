@@ -42,7 +42,7 @@ enum class NavPage(val label: String, val glyph: String) {
  * five 52dp-wide items distributed with `space-around`, icon 17.6 + gap 6 + label 12.48.
  */
 @Composable
-fun BottomNav(current: NavPage, onSelect: (NavPage) -> Unit, modifier: Modifier = Modifier) {
+fun BottomNav(current: NavPage?, onSelect: (NavPage) -> Unit, modifier: Modifier = Modifier) {
     val c = Finora.colors
     val shape = RoundedCornerShape(28.dp)
     Row(
