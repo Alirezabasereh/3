@@ -122,7 +122,7 @@ internal fun MonthlyReportCard(fin: Finance) {
                     }
                 )
                 // two columns, gap 10; each row as tall as its tallest box (CSS grid rows stretch)
-                Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { // grid margin-top 10 collapses with the head's 14
                     boxes.chunked(2).forEach { pair ->
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             pair.forEach { b -> b(Modifier.weight(1f).fillMaxHeight()) }
