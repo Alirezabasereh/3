@@ -74,7 +74,7 @@ internal fun WeeklyCard(fin: Finance, screenWidth: Float) {
         Column(Modifier.padding(18.dp)) {
             SectionHead("هزینه هفتگی", "۷ روز اخیر")
 
-            Row(Modifier.fillMaxWidth().padding(top = 34.dp).height((plotH + labelH).dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 20.dp).height((plotH + labelH).dp)) { // top 20 + head 14 = the 34px margin that collapses with the head's 14px
                 // y axis (first child → right side in RTL)
                 Box(Modifier.width(axisW.dp).fillMaxHeight()) {
                     ticks.forEachIndexed { i, v ->
