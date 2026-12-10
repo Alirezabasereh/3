@@ -39,9 +39,8 @@ import com.finora.app.ui.theme.Finora
 import com.finora.app.ui.theme.rgba
 
 /**
- * The analytics page («تحلیل مالی»). Stage 4a: split pie, weekly bars and the monthly report.
- * The other cards of the web page (month pace, loan summary, calendar, trend / compare / peak months,
- * health score, weekday, heat-map, donut) follow in the next sub-stages.
+ * The analytics page («تحلیل مالی»). All 13 cards of the web page, in the same order: split pie, weekly bars, month pace, monthly report,
+ * loan summary, calendar, 30-day trend, 6-month compare, peak months, health score, weekday, heat-map, donut.
  */
 @Composable
 fun AnalyticsScreen(controller: AppController, onProfile: () -> Unit) {
@@ -89,14 +88,34 @@ fun AnalyticsScreen(controller: AppController, onProfile: () -> Unit) {
                 ) { FaIcon(FaGlyph.USER, 16f, color = c.text) }
             }
 
-            // `.card` has margin-bottom:16px and the grid has gap:16px, so stacked cards sit 32dp apart;
-            // the monthly report card overrides its margin to 12px (28dp).
+            // Vertical rhythm = card margin-bottom + grid gap (16): `.card` 16+16 = 32dp apart;
+            // the report and calendar cards override their margin to 12px (28dp after them).
             PieCard(fin, exclude, { controller.setExcludeLoans(it) }, screenWidth)
             Spacer(Modifier.height(32.dp))
             WeeklyCard(fin, screenWidth)
             Spacer(Modifier.height(32.dp))
+            MonthPaceCard(fin, screenWidth)
+            Spacer(Modifier.height(32.dp))
             MonthlyReportCard(fin)
-            Spacer(Modifier.height(12.dp)) // the report card's own margin-bottom
+            Spacer(Modifier.height(28.dp))
+            LoanSummaryCard(fin)
+            Spacer(Modifier.height(32.dp))
+            CalendarCard(fin, screenWidth)
+            Spacer(Modifier.height(28.dp))
+            TrendCard(fin)
+            Spacer(Modifier.height(32.dp))
+            CompareCard(fin)
+            Spacer(Modifier.height(32.dp))
+            PeakMonthsCard(fin)
+            Spacer(Modifier.height(32.dp))
+            HealthCard(fin)
+            Spacer(Modifier.height(32.dp))
+            WeekdayCard(fin)
+            Spacer(Modifier.height(32.dp))
+            HeatmapCard(fin)
+            Spacer(Modifier.height(32.dp))
+            DonutCard(fin, exclude, { controller.setExcludeLoans(it) })
+            Spacer(Modifier.height(16.dp)) // the last card's own margin-bottom
         }
     }
 }
